@@ -1507,6 +1507,21 @@ body {
     height: auto !important;
     padding: 8px !important;
   }
+}.platoon-columns {
+  flex-wrap: wrap;
+  gap: 25px;
+}
+
+.platoon-column {
+  flex: 1 1 20%;
+  min-width: 130px;
+  text-align: center;
+}
+
+@media(max-width:600px){
+  .platoon-column {
+    flex: 1 1 40%;
+  }
 }</style>
 </head>
 <body>
@@ -1859,7 +1874,7 @@ async function renderSurveyStatsPage(page){
  <div class="stats"><article class="stat s-green"><div><small>Lượt đánh giá nhóm</small><strong id="statAssessCount">0</strong></div></article><article class="stat s-blue"><div><small>Điểm trung bình</small><strong id="statAssessAvg">0/10</strong></div></article><article class="stat s-orange"><div><small>Nhóm dưới 5 điểm</small><strong id="statAssessLow">0</strong></div></article><article class="stat s-purple"><div><small>Quân nhân được đánh giá</small><strong id="statPeopleCount">0</strong></div></article></div>
  <div class="filter-row" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 16px"><label>Từ ngày <input type="date" id="statsFrom" class="search"></label><label>Đến ngày <input type="date" id="statsTo" class="search"></label><button class="action-btn secondary" id="statsApply">Lọc dữ liệu</button><button class="action-btn secondary" id="statsClear">Tất cả ngày</button></div>
  <div id="hierarchyAnalytics"></div>
- <div class="data-table-wrap" style="margin-top:18px"><table><thead><tr><th>Ngày đánh giá</th><th>Quân nhân</th><th>Trung đội</th><th>Tiểu đội</th><th>Điểm TB</th><th>Phân loại dự kiến</th></tr></thead><tbody id="assessmentStatsBody"></tbody></table></div>
+ <div class="data-table-wrap" style="margin-top:18px"><table><thead><tr><th>Ngày đánh giá</th><th>Quân nhân</th><th>Bộ môn</th><th>Điểm TB</th><th>Phân loại dự kiến</th></tr></thead><tbody id="assessmentStatsBody"></tbody></table></div>
  </div></section>`;
  injectAssessmentStyle();
  try{const [p,r]=await Promise.all([apiCall('getDanhSachQuanNhan'),apiCall('getKetQuaDanhGia')]);const people=Array.isArray(p)?p:(p.data||[]),rows=Array.isArray(r)?r:(r.data||[]);window.__assessmentRows=rows;window.__assessmentPeople=people;
@@ -1877,12 +1892,21 @@ function renderAssessmentAnalytics(rows,people,from,to,showHierarchy){
  const byPersonDate={};filtered.forEach(r=>{const k=String(r.MaQN)+'|'+dateKey(r.NgayDanhGia);(byPersonDate[k]??=[]).push(r);});
  const snapshots=Object.entries(byPersonDate).map(([k,a])=>{const [id,date]=k.split('|'),p=personMap[id]||{};return {MaQN:id,Ten:p.HoTen||a[0].TenQuanNhan,TrungDoi:p.TrungDoi||'Chưa phân trung đội',TieuDoi:p.TieuDoi||'Chưa phân tiểu đội',DonVi:p.DonVi||'',Ngay:date,Diem:mean(a),Nhom:a.length};}).sort((a,b)=>b.Ngay.localeCompare(a.Ngay));
  const avg=filtered.length?mean(filtered):0;document.getElementById('statAssessCount').textContent=filtered.length;document.getElementById('statAssessAvg').textContent=avg.toFixed(1)+'/10';document.getElementById('statAssessLow').textContent=filtered.filter(x=>Number(x.Diem)<5).length;document.getElementById('statPeopleCount').textContent=new Set(filtered.map(x=>String(x.MaQN))).size;
- document.getElementById('assessmentStatsBody').innerHTML=snapshots.map(x=>`<tr><td>${escapeHTML(x.Ngay)}</td><td>${escapeHTML(x.Ten)}</td><td>${escapeHTML(x.TrungDoi)}</td><td>${escapeHTML(x.TieuDoi)}</td><td><b>${x.Diem.toFixed(1)}/10</b></td><td>${scoreClass(x.Diem)} (dự kiến)</td></tr>`).join('')||'<tr><td colspan="6">Chưa có dữ liệu trong khoảng ngày đã chọn.</td></tr>';
+ document.getElementById('assessmentStatsBody').innerHTML=snapshots.map(x=>`<tr><td>${escapeHTML(x.Ngay)}</td><td>${escapeHTML(x.Ten)}</td><td>${escapeHTML(x.TrungDoi)}</td><td><b>${x.Diem.toFixed(1)}/10</b></td><td>${scoreClass(x.Diem)} (dự kiến)</td></tr>`).join('')||'<tr><td colspan="5">Chưa có dữ liệu trong khoảng ngày đã chọn.</td></tr>';
  const host=document.getElementById('hierarchyAnalytics');
  const perPerson={};snapshots.forEach(x=>{(perPerson[x.MaQN]??=[]).push(x);});
  const comparisonRows=Object.values(perPerson).map(a=>({...a[0],Diem:a.reduce((sum,x)=>sum+x.Diem,0)/a.length,SoNgay:a.length}));
  if(showHierarchy){
-  const platoons=['Trung đội 7','Trung đội 8','Trung đội 9'];
+  const platoons=[
+  'Khoa bộ',
+  'Bộ môn Lịch sử CTĐ, CTCT',
+  'Bộ môn Lý luận nguyên tắc chung',
+  'Bộ môn Công tác tư tưởng',
+  'Bộ môn Công tác tổ chức',
+  'Bộ môn CTĐ, CTCT trong các nhiệm vụ',
+  'Bộ môn CTĐ, CTCT trong QPĐP',
+  'Bộ môn Văn học nghệ thuật'
+];
   const groups=platoons.map(t=>{const a=comparisonRows.filter(x=>{const z=String(x.TrungDoi).toLocaleLowerCase('vi').replace(/đ/g,'d').replace(/[^a-z0-9]/g,'');const n=t.toLocaleLowerCase('vi').replace(/đ/g,'d').replace(/[^a-z0-9]/g,'').replace('trungdoi','');return z===n||z.endsWith(n)||z.includes('trungdoi'+n);});return {name:t,rows:a,avg:a.length?a.reduce((s,x)=>s+x.Diem,0)/a.length:0};});
   const bars = groups.map(g => {
   const v = Math.max(0, Math.min(10, Number(g.avg) || 0));
@@ -1898,12 +1922,12 @@ function renderAssessmentAnalytics(rows,people,from,to,showHierarchy){
 }).join('');
 
 host.innerHTML=`<section class="panel" style="margin:12px 0">
-  <div class="panel-title">SO SÁNH 3 TRUNG ĐỘI</div>
+  <div class="panel-title">SO SÁNH CÁC BỘ MÔN</div>
   <div class="panel-body">
     <div class="platoon-columns">${bars || 'Chưa có dữ liệu'}</div>
     <div class="connection-note">Điểm trung bình được tính từ các kết quả đánh giá trong khoảng ngày đã chọn.</div>
   </div>
-</section>`+groups.map(g=>{const teams=[...new Set(g.rows.map(x=>x.TieuDoi))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));const teamHtml=teams.map(t=>{const a=g.rows.filter(x=>x.TieuDoi===t),v=a.length?a.reduce((s,x)=>s+x.Diem,0)/a.length:0;return `<div class="subgroup-card"><b>${escapeHTML(t)}</b>${barMarkup('Điểm trung bình',v,a.length)}<div class="individual-bars">${a.sort((x,y)=>x.Ten.localeCompare(y.Ten,'vi')).map(x=>barMarkup(x.Ten,x.Diem,1)).join('')}</div></div>`}).join('')||'<p class="connection-note">Chưa có kết quả cho trung đội này.</p>';return `<section class="panel" style="margin:12px 0"><div class="panel-title">${g.name.toUpperCase()} · SO SÁNH TIỂU ĐỘI VÀ CÁ NHÂN</div><div class="panel-body"><div class="compare-bars">${teamHtml}</div></div></section>`;}).join('');
+</section>`+groups.map(g=>{const teams=[...new Set(g.rows.map(x=>x.TieuDoi))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));const teamHtml=teams.map(t=>{const a=g.rows.filter(x=>x.TieuDoi===t),v=a.length?a.reduce((s,x)=>s+x.Diem,0)/a.length:0;return `<div class="subgroup-card">${barMarkup('Điểm trung bình',v,a.length)}<div class="individual-bars">${a.sort((x,y)=>x.Ten.localeCompare(y.Ten,'vi')).map(x=>barMarkup(x.Ten,x.Diem,1)).join('')}</div></div>`}).join('')||'<p class="connection-note">Chưa có kết quả cho bộ môn này.</p>';return `<section class="panel" style="margin:12px 0"><div class="panel-title">${g.name.toUpperCase()} · KẾT QUẢ THEO BỘ MÔN</div><div class="panel-body"><div class="compare-bars">${teamHtml}</div></div></section>`;}).join('');
  }else{
   const peopleWithHistory=[...new Set(snapshots.map(x=>x.MaQN))];
   host.innerHTML=`<section class="panel" style="margin:12px 0"><div class="panel-title">DIỄN BIẾN TƯ TƯỞNG THEO NGÀY CỦA TỪNG QUÂN NHÂN</div><div class="panel-body"><label>Chọn quân nhân <select id="trendPerson" class="search">${peopleWithHistory.map(id=>{const x=snapshots.find(s=>s.MaQN===id);return `<option value="${escapeHTML(id)}">${escapeHTML(x.Ten)}</option>`}).join('')}</select></label><div id="personTrend" style="margin-top:15px"></div></div></section>`;
@@ -1912,9 +1936,9 @@ host.innerHTML=`<section class="panel" style="margin:12px 0">
 }
 function barMarkup(label,value,count){const v=Math.max(0,Math.min(10,Number(value)||0));return `<div class="compare-row"><div class="compare-label"><span>${escapeHTML(label)}</span><b>${v.toFixed(1)}/10</b></div><div class="compare-track"><div class="compare-fill" style="width:${v*10}%"></div></div><small>${count} lượt/nhóm</small></div>`;}
 function drawPersonTrend(snapshots,id){const a=snapshots.filter(x=>x.MaQN===id).sort((x,y)=>x.Ngay.localeCompare(y.Ngay));const host=document.getElementById('personTrend');if(!host)return;if(!a.length){host.innerHTML='Chưa có lịch sử.';return;}const W=720,H=220,L=42,R=18,T=20,B=42,iw=W-L-R,ih=H-T-B;const pts=a.map((x,i)=>({x:L+(a.length===1?iw/2:i*iw/(a.length-1)),y:T+ih-(x.Diem/10)*ih,...x}));const path=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');host.innerHTML=`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:320px;max-width:800px;background:#fbfdfb;border:1px solid #e1ebe4;border-radius:10px"><line x1="${L}" y1="${T+ih}" x2="${W-R}" y2="${T+ih}" stroke="#aabbb0"/><line x1="${L}" y1="${T}" x2="${L}" y2="${T+ih}" stroke="#aabbb0"/><path d="${path}" fill="none" stroke="#087b50" stroke-width="3"/>${pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#087b50"><title>${p.Ngay}: ${p.Diem.toFixed(1)}/10</title></circle><text x="${p.x}" y="${H-15}" font-size="10" text-anchor="middle" fill="#385447">${p.Ngay.slice(5)}</text><text x="${p.x}" y="${p.y-10}" font-size="11" text-anchor="middle" fill="#173d2d">${p.Diem.toFixed(1)}</text>`).join('')}</svg></div><div class="connection-note">Mỗi điểm là điểm trung bình các nhóm được đánh giá trong ngày đó. Có ${a.length} ngày có dữ liệu.</div>`;}
-async function renderSummaryPage(){content.innerHTML=heading('TỔNG HỢP TƯ TƯỞNG','Tổng hợp theo kết quả đánh giá gần nhất của từng quân nhân')+`<section class="panel"><div class="panel-body"><div class="filter-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Ngày tổng hợp <input type="date" id="summaryDate" class="search"></label><button class="action-btn" id="summaryRefresh">Cập nhật</button></div><div id="summaryCards" class="stats" style="margin-top:15px"></div><div class="data-table-wrap"><table><thead><tr><th>STT</th><th>Họ và tên</th><th>Trung đội</th><th>Tiểu đội</th><th>Điểm TB</th><th>Phân loại dự kiến</th><th>Ngày đánh giá</th></tr></thead><tbody id="summaryRows"></tbody></table></div><p class="connection-note">Phân loại tự động chỉ là gợi ý tham khảo từ điểm số. Cán bộ có thẩm quyền cần đối chiếu các tiêu chí, quan sát, trao đổi trực tiếp và các nguồn thông tin khác trước khi kết luận chính thức.</p></div></section>`;
+async function renderSummaryPage(){content.innerHTML=heading('TỔNG HỢP TƯ TƯỞNG','Tổng hợp theo kết quả đánh giá gần nhất của từng quân nhân')+`<section class="panel"><div class="panel-body"><div class="filter-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Ngày tổng hợp <input type="date" id="summaryDate" class="search"></label><button class="action-btn" id="summaryRefresh">Cập nhật</button></div><div id="summaryCards" class="stats" style="margin-top:15px"></div><div class="data-table-wrap"><table><thead><tr><th>STT</th><th>Họ và tên</th><th>Bộ môn</th><th>Điểm TB</th><th>Phân loại dự kiến</th><th>Ngày đánh giá</th></tr></thead><tbody id="summaryRows"></tbody></table></div><p class="connection-note">Phân loại tự động chỉ là gợi ý tham khảo từ điểm số. Cán bộ có thẩm quyền cần đối chiếu các tiêu chí, quan sát, trao đổi trực tiếp và các nguồn thông tin khác trước khi kết luận chính thức.</p></div></section>`;
  const today=new Date();document.getElementById('summaryDate').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');document.getElementById('summaryRefresh').onclick=loadSummaryDetails;await loadSummaryDetails();}
-async function loadSummaryDetails(){try{const [p,r]=await Promise.all([apiCall('getDanhSachQuanNhan'),apiCall('getKetQuaDanhGia')]);const people=Array.isArray(p)?p:(p.data||[]),rows=Array.isArray(r)?r:(r.data||[]),date=document.getElementById('summaryDate').value;const pm={};people.forEach(x=>pm[String(x.MaQN)]=x);const keys=[...new Set(rows.filter(x=>!date||dateKey(x.NgayDanhGia)<=date).map(x=>String(x.MaQN)))];const latest=keys.map(id=>{const a=rows.filter(x=>String(x.MaQN)===id).sort((x,y)=>dateKey(y.NgayDanhGia).localeCompare(dateKey(x.NgayDanhGia)));if(!a.length)return null;const d=dateKey(a[0].NgayDanhGia),same=a.filter(x=>dateKey(x.NgayDanhGia)===d),p=pm[id]||{};return {id,ten:p.HoTen||a[0].TenQuanNhan,trung:p.TrungDoi||'Chưa phân trung đội',tieu:p.TieuDoi||'Chưa phân tiểu đội',ngay:d,diem:mean(same)};}).filter(Boolean);const counts={Tốt:0,Khá:0,'Trung bình':0,Yếu:0};latest.forEach(x=>counts[scoreClass(x.diem)]++);document.getElementById('summaryCards').innerHTML=Object.entries(counts).map(([k,v])=>`<article class="stat ${k==='Tốt'?'s-green':k==='Khá'?'s-blue':k==='Trung bình'?'s-orange':'s-purple'}"><div><small>${k} (dự kiến)</small><strong>${v}</strong></div></article>`).join('');document.getElementById('summaryRows').innerHTML=latest.sort((a,b)=>a.ten.localeCompare(b.ten,'vi')).map((x,i)=>`<tr><td>${i+1}</td><td><b>${escapeHTML(x.ten)}</b></td><td>${escapeHTML(x.trung)}</td><td>${escapeHTML(x.tieu)}</td><td>${x.diem.toFixed(1)}/10</td><td>${scoreClass(x.diem)}</td><td>${x.ngay}</td></tr>`).join('')||'<tr><td colspan="7">Chưa có dữ liệu đánh giá đến ngày này.</td></tr>';}catch(e){notify('Không tải được tổng hợp: '+e.message)}}
+async function loadSummaryDetails(){try{const [p,r]=await Promise.all([apiCall('getDanhSachQuanNhan'),apiCall('getKetQuaDanhGia')]);const people=Array.isArray(p)?p:(p.data||[]),rows=Array.isArray(r)?r:(r.data||[]),date=document.getElementById('summaryDate').value;const pm={};people.forEach(x=>pm[String(x.MaQN)]=x);const keys=[...new Set(rows.filter(x=>!date||dateKey(x.NgayDanhGia)<=date).map(x=>String(x.MaQN)))];const latest=keys.map(id=>{const a=rows.filter(x=>String(x.MaQN)===id).sort((x,y)=>dateKey(y.NgayDanhGia).localeCompare(dateKey(x.NgayDanhGia)));if(!a.length)return null;const d=dateKey(a[0].NgayDanhGia),same=a.filter(x=>dateKey(x.NgayDanhGia)===d),p=pm[id]||{};return {id,ten:p.HoTen||a[0].TenQuanNhan,trung:p.TrungDoi||'Chưa phân bộ môn',tieu:p.TieuDoi||'Chưa phân tiểu đội',ngay:d,diem:mean(same)};}).filter(Boolean);const counts={Tốt:0,Khá:0,'Trung bình':0,Yếu:0};latest.forEach(x=>counts[scoreClass(x.diem)]++);document.getElementById('summaryCards').innerHTML=Object.entries(counts).map(([k,v])=>`<article class="stat ${k==='Tốt'?'s-green':k==='Khá'?'s-blue':k==='Trung bình'?'s-orange':'s-purple'}"><div><small>${k} (dự kiến)</small><strong>${v}</strong></div></article>`).join('');document.getElementById('summaryRows').innerHTML=latest.sort((a,b)=>a.ten.localeCompare(b.ten,'vi')).map((x,i)=>`<tr><td>${i+1}</td><td><b>${escapeHTML(x.ten)}</b></td><td>${escapeHTML(x.trung)}</td><td>${x.diem.toFixed(1)}/10</td><td>${scoreClass(x.diem)}</td><td>${x.ngay}</td></tr>`).join('')||'<tr><td colspan="6">Chưa có dữ liệu đánh giá đến ngày này.</td></tr>';}catch(e){notify('Không tải được tổng hợp: '+e.message)}}
 async function renderSettingsPage(){content.innerHTML=heading('CÀI ĐẶT HỆ THỐNG','Thông tin kết nối giữa website, Apps Script và Google Sheets')+`<section class="panel"><div class="panel-body"><p><b>Địa chỉ API:</b> <span style="word-break:break-all">${API_URL}</span></p><p id="apiStatus">Đang kiểm tra kết nối...</p><button class="action-btn" id="testApi">Kiểm tra kết nối</button></div></section>`;document.getElementById('testApi').onclick=testConnection;await testConnection()}
 async function testConnection(){const el=document.getElementById('apiStatus');if(el)el.textContent='Đang kiểm tra kết nối...';try{const r=await apiCall('kiemTraKetNoi');if(el)el.textContent='✓ '+r.message+' | Trang tính: '+r.spreadsheet+' | '+r.time;notify('Kết nối Google Sheets thành công.')}catch(e){if(el)el.textContent='✕ '+e.message;notify(e.message)}}
 function renderHelpPage(){content.innerHTML=heading('TRỢ GIÚP','Hướng dẫn sử dụng các chức năng chính')+`<section class="panel"><div class="panel-body"><p><b>1. Tổng quan:</b> hiển thị số liệu quân nhân và khảo sát từ Google Sheets.</p><p><b>2. Quản lý quân nhân:</b> thêm, sửa, tìm kiếm và cập nhật trạng thái quân nhân.</p><p><b>3. Khảo sát tư tưởng:</b> tạo và theo dõi các đợt khảo sát.</p><p><b>4. Thống kê:</b> xem tổng số quân nhân, số đợt khảo sát và tỷ lệ tham gia.</p><p><b>5. Xuất báo cáo:</b> xuất danh sách quân nhân đang hiển thị thành tệp CSV mở bằng Excel.</p></div></section>`}
