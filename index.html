@@ -1490,6 +1490,23 @@ body {
     object-fit: contain !important;
     object-position: center !important;
   }
+}/* HIỂN THỊ NÚT CÀI ĐẶT TRÊN ĐIỆN THOẠI */
+@media (max-width: 768px) {
+  #installAppBtn {
+    display: inline-block !important;
+    font-size: 12px !important;
+    padding: 9px 12px !important;
+    white-space: nowrap !important;
+  }
+
+  .top-tools {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    height: auto !important;
+    padding: 8px !important;
+  }
 }</style>
 </head>
 <body>
@@ -1938,7 +1955,14 @@ window.addEventListener('beforeinstallprompt', (event) => {
 
 if (installBtn) {
   installBtn.addEventListener('click', async () => {
-    if (!deferredInstallPrompt) return;
+    if (!deferredInstallPrompt) {
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    alert("Nhấn nút Chia sẻ trên Safari, sau đó chọn Thêm vào màn hình chính.");
+  } else {
+    alert("Mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính nếu có.");
+  }
+  return;
+}
 
     deferredInstallPrompt.prompt();
     const result = await deferredInstallPrompt.userChoice;
